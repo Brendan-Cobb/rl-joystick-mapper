@@ -72,8 +72,8 @@ public sealed class Settings
     [Category("Radial / axial square stick")][DisplayName("Square roundness")]
     [Description("Radial and Axial: exponent from 0 to 1000 controlling Square Stick strength by radius. 0 applies full squaring throughout travel; larger values preserve a rounder center.")]
     public double SquareRoundness { get; set; } = 0;
-    [Category("Stick correction")][DisplayName("Rotation correction")]
-    [Description("Turns the whole stick correction (center, make round, rotate) on or off. When off, the stick goes straight to the profile untouched. Calibrate the left stick before using it.")]
+    [Category("Stick correction")][DisplayName("Circularity: perfect circle")]
+    [Description("Off = Native: your controller's own outline, exactly as it reports it. On = Perfect circle: centers the stick and makes it perfectly round from your calibration, then turns it by Angle (0 = roundness only). When off, the stick goes straight to the profile untouched. Calibrate the left stick before using it.")]
     public bool RotationCorrection { get => StickRotationEnabled ?? StickRotationDeg != 0; set => StickRotationEnabled = value; }
     /// <summary>Stored switch. Missing in older settings files: then rotation counts as on only if an angle was already set.</summary>
     [Browsable(false)]
@@ -110,7 +110,7 @@ public sealed class Settings
     /// <summary>Live stick picture: show the deadzone and snap zones.</summary>
     [Browsable(false)] public bool ShowZones { get; set; } = true;
     /// <summary>Live stick picture: draw the zones lined up with your thumb (turned by the rotation) instead of with what the game sees.</summary>
-    [Browsable(false)] public bool ZonesFollowThumb { get; set; }
+    [Browsable(false)] public bool ZonesFollowThumb { get; set; } = true;
     /// <summary>Simple page: X and Y snap width move together.</summary>
     [Browsable(false)] public bool LinkSnapWidths { get; set; } = true;
     [Category("Radial / axial square stick")][DisplayName("Square strength")]

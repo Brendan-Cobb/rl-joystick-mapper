@@ -13,8 +13,8 @@ The latest release also includes a source ZIP and a standalone interactive visua
 ## What's new in 0.2.0
 
 **Stick correction**
-- **Rotation correction** (optional, off by default) for grips that push the stick at an angle: center → make the outline round (calibration) → rotate → mode, so deadzones and snapping stay lined up and full tilt stays even in every direction.
-- **Calibrate left stick**: measures your stick's center and outline in two steps.
+- **Circularity: Native | Perfect circle** (Native by default). Native uses the controller's own outline; most sticks reach a bit further in the diagonals. Perfect circle centers the stick and makes it perfectly round from your calibration, then optionally corrects the **Angle** of a turned grip: center → make round → rotate → mode, so deadzones and snapping stay lined up and full tilt stays even in every direction.
+- **Calibrate left stick**: measures your stick's center and outline in two steps, with a live picture whose edge ring turns from red to green as you circle.
 
 **New tuning**
 - **Outer deadzone** on the Simple page (the max zone of the current mode).
@@ -26,10 +26,11 @@ The latest release also includes a source ZIP and a standalone interactive visua
 
 **App**
 - New dark interface with **Simple**, **Advanced** and **App** pages. Simple holds the main settings with −/+ buttons and hover help; Advanced is split into sections and shows only the current mode's settings.
-- **Live stick picture**: your raw thumb (gray), what the game receives (blue), a trail of every input, and the deadzone, snap and outer zones. Zones can be lined up with the game or with your thumb when rotation is on, and the outline turns square when Square output is on.
+- **Live stick picture**: your raw thumb (gray), what the game receives (blue), a trail of every input, and the deadzone, snap and outer zones. Zones can be lined up with your thumb (default) or the game when Perfect circle is on, and the outline turns square when Square output is on. A faint dotted line shows where the game already sees full tilt, worked out from your real stick, calibration, mode and square output.
 - **Saved setups**: save, switch and delete named stick setups from the top bar.
 - **Remap buttons** redesigned: guided setup with a checklist and progress bar, plus a manual page with turbo per button.
 - **App page** (all off by default): start remapping when the app opens, start with Windows, minimize to tray, Low CPU mode.
+- **View controller inputs** shows both sticks, triggers, D-pad, numbered buttons and every axis as a picture.
 - New logo, dark title bars and dialogs, and **Reset stick settings to defaults** under Troubleshooting.
 
 **Performance**
@@ -118,9 +119,9 @@ The app selects only present gamepad interfaces and hides the selected HID gamep
 Hiding a physical controller does not necessarily free its XInput slot. If the virtual controller is assigned to Player 2:
 
 1. Configure the connected physical controller with **Start remapping** once, then **Stop remapping**.
-2. Close Rocket League and unplug the physical controller.
-3. Click **Troubleshooting → Fix Player 2 assignment…**. Wait for confirmation that the virtual controller received the first XInput slot.
-4. Reconnect the physical controller, wait for **Running**, then launch Rocket League.
+2. Close Rocket League and click **Troubleshooting → Fix Player 2 assignment**.
+3. When the status says so, unplug the physical controller. RL Remapper continues by itself as soon as it's unplugged (it waits up to 60 seconds).
+4. Reconnect the physical controller when asked, wait for **Running**, then launch Rocket League.
 
 Preparation stops with an error if another device occupies the first slot. HID hiding is refreshed after reconnecting. This mode has been built and checked against the ViGEm API, but its full hardware/game workflow still needs validation.
 

@@ -24,7 +24,7 @@ internal sealed class MainForm : Form
     readonly ComboBox setups = new NoWheelComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, Width = 170 };
     const string NoSetup = "Pick one…";
     readonly CheckBox squareToggle = new() { Text = "Square output", AutoSize = true, Margin = new Padding(0, 7, 0, 5), Cursor = Cursors.Hand };
-    readonly CheckBox rotationSwitch = new() { Text = "Rotation correction", AutoSize = true, Margin = new Padding(0, 6, 0, 4), Cursor = Cursors.Hand };
+    readonly CheckBox rotationSwitch = new() { Text = "Roundness + rotation correction", AutoSize = true, Margin = new Padding(0, 6, 0, 4), Cursor = Cursors.Hand };
     readonly Label shapeStatus = new() { AutoSize = true };
     readonly Label rotationWarning = new() { AutoSize = true, ForeColor = Theme.Warn, Margin = new Padding(0, 2, 0, 6) };
     readonly List<SettingSlider> sliders = [];
@@ -71,9 +71,9 @@ internal sealed class MainForm : Form
         start.Click += (_, _) => { if (busy) Stop(); else Start(); };
         calibrate.Click += (_, _) => CalibrateStick();
         var menu = new ContextMenuStrip { BackColor = Theme.Panel, ForeColor = Theme.Text, ShowImageMargin = false, Renderer = new ToolStripProfessionalRenderer(new DarkColors()) };
-        menu.Items.Add("Fix Player 2 assignment…", null, (_, _) => {
+        menu.Items.Add("Fix Player 2 assignment", null, (_, _) => {
             if (string.IsNullOrWhiteSpace(current.DevicePath) && !SelectDevice()) return;
-            if (MessageBox.Show(this, "1. Close Rocket League.\n2. Unplug your controller.\n3. Click OK and wait for the reconnect prompt.\n4. Reconnect your controller, then launch Rocket League once remapping is active.", "Fix Player 2 assignment", MessageBoxButtons.OKCancel) == DialogResult.OK) Start(true);
+            FixPlayerTwo();
         });
         menu.Items.Add("Calibrate left stick…", null, (_, _) => CalibrateStick());
         menu.Items.Add("View controller inputs…", null, (_, _) => Inspect());
@@ -324,10 +324,11 @@ internal sealed class MainForm : Form
             0, 1, 0.01, s => s.SquareStrength, (s, v) => s.SquareStrength = v, v => $"{v * 100:0}%");
 
         // --- Optional rotation correction ---
-        rotation = new SettingSlider(this, "Angle", "Push straight up. If the gray dot leans left of the top line, press + (clockwise) until the blue dot points straight up.",
+        rotation = new SettingSlider(this, "Angle", "Only with Perfect circle. Corrects the angle of a turned grip. Push straight up. If the gray dot leans left of the top line, press + (clockwise) until the blue dot points straight up.",
             -20, 20, 0.5, s => s.StickRotationDeg, (s, v) => s.StickRotationDeg = v, v => v == 0 ? "0°" : $"{v:+0.0;-0.0}°");
         rotationSwitch.ForeColor = Theme.Text;
-        tips.SetToolTip(rotationSwitch, "Fixes inputs that come out turned because of how you hold the controller. " +
+        tips.SetToolTip(rotationSwitch, "Makes your stick perfectly round (using your calibration) and fixes inputs that come out turned because of how you hold the controller. " +
+            "Most sticks reach a bit further in the diagonals than straight up; this evens that out. Set Angle to 0 for roundness only. " +
             "Runs before the mode: center → make round → rotate → mode → game, so your deadzone and snapping stay lined up.");
         rotationSwitch.CheckedChanged += (_, _) => {
             if (syncing) return;
@@ -345,8 +346,26 @@ internal sealed class MainForm : Form
         calibrateHere.Click += (_, _) => CalibrateStick();
         tips.SetToolTip(calibrateHere, "Measures your stick's center and outline so rotation keeps an even shape.");
         shapeStatus.Margin = new Padding(8, 5, 0, 0);
-        var rotationHeader = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
-        rotationHeader.Controls.AddRange([rotationSwitch, shapeStatus, calibrateHere]);
+        // Shown as a two-way choice; the hidden checkbox keeps the existing on/off logic.
+        rotationSwitch.Visible = false;
+        Button ShapeChoice(string text, bool circle, string tip)
+        {
+            var b = Theme.Button(text); b.Padding = new Padding(8, 1, 8, 1); b.Margin = new Padding(0, 1, 2, 0);
+            b.Click += (_, _) => rotationSwitch.Checked = circle;
+            tips.SetToolTip(b, tip);
+            return b;
+        }
+        var rawShape = ShapeChoice("Native", false, "Native: your controller's own outline, exactly as it reports it. Most sticks reach a bit further in the diagonals than straight up.");
+        var roundShape = ShapeChoice("Perfect circle", true, "Perfect circle: made round from your calibration, so every direction reaches the same distance. Also lets you correct the angle of a turned grip.");
+        void StyleShape()
+        {
+            foreach (var (b, on) in new[] { (rawShape, !rotationSwitch.Checked), (roundShape, rotationSwitch.Checked) })
+            { b.BackColor = on ? Theme.Accent : Theme.Back; b.ForeColor = on ? Color.White : Theme.Muted; b.FlatAppearance.BorderColor = on ? Theme.Accent : Theme.Line; }
+        }
+        rotationSwitch.CheckedChanged += (_, _) => StyleShape();
+        StyleShape();
+        var rotationHeader = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 4, 0, 4) };
+        rotationHeader.Controls.AddRange([rawShape, roundShape, shapeStatus, calibrateHere, rotationSwitch]);
         rotationSettings = Group(rotationWarning, rotation.Panel);
         // The calibration controls only matter while rotation is on.
         calibrationControls = [shapeStatus, calibrateHere];
@@ -359,7 +378,7 @@ internal sealed class MainForm : Form
             SectionTitle("Tuning"),
             deadzone.Panel, outer.Panel, axialSettings, angularSettings, diagonalSnap.Panel, squareToggle, squareStrength.Panel,
             divider,
-            SectionTitle("Optional"),
+            SectionTitle("Circularity"),
             rotationHeader, rotationSettings);
         // Scrolls only if the window is made very small.
         var scroller = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Theme.Panel, Margin = new Padding(6, 0, 0, 0), Padding = new Padding(16, 12, 16, 8) };
@@ -701,6 +720,27 @@ internal sealed class MainForm : Form
         start.BackColor = start.FlatAppearance.BorderColor = value ? Theme.Stop : Theme.Accent;
         start.FlatAppearance.MouseOverBackColor = ControlPaint.Light(start.BackColor, .15f);
     }
+    // Waits for the controller to be unplugged, then runs the Player 1 preparation
+    // (the old OK step) automatically. Does nothing to the controller itself.
+    async void FixPlayerTwo()
+    {
+        if (busy) return;
+        troubleshooting.Enabled = start.Enabled = remap.Enabled = select.Enabled = false;
+        state.Text = "● Close Rocket League, then unplug your controller"; state.ForeColor = Theme.Warn; notice.Text = "";
+        bool unplugged = false;
+        try {
+            for (int i = 0; i < 240 && !IsDisposed; i++) // up to 60 seconds
+            {
+                if ((await Task.Run(HidHide.GamingDevices)).Count == 0) { unplugged = true; break; }
+                await Task.Delay(250);
+            }
+        }
+        catch (Exception e) { state.Text = "● Player 2 fix stopped: " + e.Message; state.ForeColor = Theme.Stop; }
+        if (IsDisposed) return;
+        troubleshooting.Enabled = start.Enabled = remap.Enabled = select.Enabled = true;
+        if (unplugged) Start(true);
+        else if (state.Text.StartsWith("● Close Rocket")) { state.Text = "● Player 2 fix cancelled (controller wasn't unplugged)"; state.ForeColor = Theme.Muted; }
+    }
     void Stop()
     {
         start.Enabled = false; state.Text = "● Stopping…"; state.ForeColor = Theme.Warn; cancellation?.Cancel();
@@ -773,30 +813,26 @@ internal sealed class MainForm : Form
         {
             Environment.SetEnvironmentVariable("SDL_JOYSTICK_RAWINPUT", "0");
             if (Sdl.SDL_Init(Sdl.Joystick) != 0) throw new InvalidOperationException("SDL initialization failed");
-            using var dialog = new Form { Text = "Controller inputs - move sticks and press buttons", Width = 700, Height = 340, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, Padding = new Padding(14) };
+            using var dialog = new Form { Text = "Controller inputs - move sticks and press buttons", Width = 620, Height = 500, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, Padding = new Padding(14) };
             Theme.Apply(dialog);
-            var label = new Label { Dock = DockStyle.Fill, Font = new Font("Consolas", 10.5f), AutoSize = false, ForeColor = Theme.Text, BackColor = Theme.Panel, Padding = new Padding(10) };
-            dialog.Controls.Add(label);
+            var label = new Label { Dock = DockStyle.Top, Height = 28, Font = Theme.Body, ForeColor = Theme.Muted, Padding = new Padding(2, 0, 0, 8) };
+            var view = new InputsView { Dock = DockStyle.Fill };
+            dialog.Controls.Add(view); dialog.Controls.Add(label);
             IntPtr js = Sdl.OpenPhysical(current.ControllerIndex);
             if (js == IntPtr.Zero) throw new InvalidOperationException("No physical controller found");
             using var timer = new System.Windows.Forms.Timer { Interval = 50 };
             timer.Tick += (_, _) => {
                 Sdl.SDL_JoystickUpdate();
                 if (Sdl.SDL_JoystickGetAttached(js) == 0) { label.Text = "Controller disconnected."; return; }
-                var b = new StringBuilder();
-                b.AppendLine(System.Runtime.InteropServices.Marshal.PtrToStringUTF8(Sdl.SDL_JoystickName(js)));
-                b.AppendLine();
-                b.AppendLine("Axes (same numbers as in Remap buttons):");
-                for (int i = 0; i < Sdl.SDL_JoystickNumAxes(js); i++) b.Append($"  Axis {i + 1}: {Sdl.Axis(js, i),7:+0.000;-0.000;0.000}").Append(i % 3 == 2 ? "\n" : "");
-                b.AppendLine().AppendLine();
-                b.Append("Buttons held:");
-                bool any = false;
-                for (int i = 0; i < Sdl.SDL_JoystickNumButtons(js); i++) if (Sdl.SDL_JoystickGetButton(js, i) != 0) { b.Append($"  Button {i + 1}"); any = true; }
-                if (!any) b.Append("  none");
-                b.AppendLine();
-                if (Sdl.SDL_JoystickNumHats(js) > 0) b.Append("D-pad: ").Append(Sdl.SDL_JoystickGetHat(js, 0) switch {
-                    0 => "centered", 1 => "up", 2 => "right", 4 => "down", 8 => "left", 3 => "up-right", 6 => "down-right", 12 => "down-left", 9 => "up-left", var h => h.ToString() });
-                label.Text = b.ToString();
+                label.Text = (System.Runtime.InteropServices.Marshal.PtrToStringUTF8(Sdl.SDL_JoystickName(js)) ?? "Controller") + "  ·  numbers match Remap buttons";
+                var axes = new double[Sdl.SDL_JoystickNumAxes(js)];
+                for (int i = 0; i < axes.Length; i++) axes[i] = Sdl.Axis(js, i);
+                var held = new bool[Sdl.SDL_JoystickNumButtons(js)];
+                for (int i = 0; i < held.Length; i++) held[i] = Sdl.SDL_JoystickGetButton(js, i) != 0;
+                double A(int i) => i >= 0 && i < axes.Length ? axes[i] : 0;
+                double T(int i) => i >= 0 && i < axes.Length ? (axes[i] + 1) / 2 : 0;
+                view.SetState(A(current.StickXAxis), A(current.StickYAxis), A(current.RightStickXAxis), A(current.RightStickYAxis),
+                    T(current.LeftTriggerAxis), T(current.RightTriggerAxis), axes, held, Sdl.SDL_JoystickNumHats(js) > 0 ? Sdl.SDL_JoystickGetHat(js, 0) : 0);
             };
             timer.Start(); dialog.ShowDialog(this); timer.Stop(); Sdl.SDL_JoystickClose(js);
         }
@@ -815,7 +851,7 @@ internal sealed class MainForm : Form
             try
             {
                 var calibration = new StickCalibration(Settings.ProfileBins);
-                using var dialog = new Form { Text = "Calibrate left stick", Width = 600, Height = 420, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, Padding = new Padding(14) };
+                using var dialog = new Form { Text = "Calibrate left stick", Width = 860, Height = 470, StartPosition = FormStartPosition.CenterParent, MinimizeBox = false, Padding = new Padding(14) };
                 Theme.Apply(dialog);
                 var info = new Label { Dock = DockStyle.Fill, Font = new Font("Consolas", 10.5f), AutoSize = false, Padding = new Padding(10), BackColor = Theme.Panel, ForeColor = Theme.Text };
                 var center = Theme.Button("Step 1: Measure center", primary: true);
@@ -825,7 +861,9 @@ internal sealed class MainForm : Form
                 var buttons = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(0, 10, 0, 0) };
                 buttons.Controls.AddRange([center, outline, accept, clear]);
                 void Highlight(Button on) { foreach (var hb in new[] { center, outline, accept }) { bool p = hb == on; hb.BackColor = hb.FlatAppearance.BorderColor = p ? Theme.Accent : Theme.Panel; hb.ForeColor = p ? Color.White : Theme.Text; } }
-                dialog.Controls.Add(info); dialog.Controls.Add(buttons);
+                var picture = new CalibrationView { Dock = DockStyle.Left, Width = 330, Margin = new Padding(0) };
+                var spacer = new Panel { Dock = DockStyle.Left, Width = 12 };
+                dialog.Controls.Add(info); dialog.Controls.Add(spacer); dialog.Controls.Add(picture); dialog.Controls.Add(buttons);
                 string phase = "idle";
                 int centerTicks = 0;
                 center.Click += (_, _) => { calibration.ResetCenter(); phase = "center"; centerTicks = 0; outline.Enabled = accept.Enabled = false; };
@@ -865,6 +903,7 @@ internal sealed class MainForm : Form
                     if (calibration.HasCenter) { preview.StickCenterX = calibration.CenterX; preview.StickCenterY = calibration.CenterY; }
                     if (calibration.Complete) profile = calibration.Profile();
                     var (cx, cy) = Transform.CorrectStick(x, y, preview, profile);
+                    picture.SetState(x, y, calibration.CenterX, calibration.CenterY, calibration.Outline, phase);
                     static string Describe(double px, double py) {
                         double r = Math.Sqrt(px * px + py * py);
                         // Compass angle: 0 = up, positive = clockwise.
@@ -876,7 +915,7 @@ internal sealed class MainForm : Form
                         "center" => "Measuring the center… don't touch the stick.",
                         "outline" => calibration.Complete
                             ? "Edge done. Circle a few more times if you like, then click Save."
-                            : $"Push the stick all the way out and circle slowly.  {calibration.Covered * 100 / Settings.ProfileBins}% done",
+                            : $"Push the stick all the way out and circle slowly.\nRed parts of the ring still need measuring.  {calibration.Covered * 100 / Settings.ProfileBins}% done",
                         _ => calibration.HasCenter ? "Center measured. Now click Step 2." : "Let go of the stick, then click Step 1."
                     });
                     b.AppendLine();

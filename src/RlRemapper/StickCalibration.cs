@@ -24,6 +24,8 @@ public sealed class StickCalibration(int bins)
     public double CenterY => centerSamples > 0 ? sumY / centerSamples : 0;
     public bool HasCenter => centerSamples > 0;
     public int Covered => outline.Count(r => r > 0);
+    /// <summary>Measured edge radius per direction (0 = not measured yet); read-only use.</summary>
+    public IReadOnlyList<double> Outline => outline;
 
     public void ResetCenter() { sumX = sumY = 0; centerSamples = 0; ResetOutline(); }
     public void ResetOutline() => Array.Clear(outline);

@@ -247,6 +247,57 @@ internal sealed class StickView : Control
     /// Faint overlay of where the deadzone and snapping act. "Game": drawn straight, as they apply
     /// after rotation correction. "Thumb": turned by the rotation so they line up with your raw input.
     /// </summary>
+    static Settings? reachFor; static bool reachRaw; static PointF[]? reachCache;
+    /// <summary>For each direction, the smallest input push that already gives full output. Null when that is the very edge everywhere.</summary>
+    static PointF[]? FullTiltReach(Settings s, bool raw = false)
+    {
+        if (ReferenceEquals(s, reachFor) && raw == reachRaw) return reachCache;
+        // raw: measured on your thumb's raw input, through calibration and rotation correction.
+        double[]? profile = raw ? s.ParseOuterProfile() : null;
+        double limit = raw ? 1.5 : 1;
+        const int steps = 180;
+        var pts = new PointF[steps]; bool any = false;
+        // Full tilt = the game's output touches the edge of its output shape (circle, squircle or square).
+        double strength = s.SquareOutputStrength;
+        bool Full(double x, double y)
+        {
+            if (raw) (x, y) = Transform.CorrectStick(x, y, s, profile);
+            var (ox, oy) = Transform.ApplyStick(x, y, s);
+            (ox, oy) = Transform.SnapDiagonals(ox, oy, s.DiagonalSnapDeg, strength);
+            double m = Math.Sqrt(ox * ox + oy * oy);
+            if (m < 1e-6) return false;
+            double ux = Math.Abs(ox / m), uy = Math.Abs(oy / m);
+            double edge = strength >= 1 ? 1 / Math.Max(ux, uy) : Transform.SquircleRadius(ux, uy, strength);
+            return m >= edge * 0.985;
+        }
+        for (int i = 0; i < steps; i++)
+        {
+            double a = i * 2 * Math.PI / steps, dx = Math.Cos(a), dy = Math.Sin(a);
+            double lo = 0, hi = limit;
+            if (!Full(dx * limit, dy * limit)) { pts[i] = new PointF((float)dx * 1.5f, (float)dy * 1.5f); continue; }
+            for (int k = 0; k < 18; k++) { double m = (lo + hi) / 2; if (Full(dx * m, dy * m)) hi = m; else lo = m; }
+            if (hi < limit * 0.985) any = true;
+            pts[i] = new PointF((float)(dx * hi), (float)(dy * hi));
+        }
+        reachFor = s; reachRaw = raw; reachCache = any ? pts : null;
+        return reachCache;
+    }
+
+    /// <summary>The stick's physical edge in raw input: the calibrated outline, or a plain circle without one.</summary>
+    static PointF[] PhysicalEdge(Settings s)
+    {
+        var profile = s.ParseOuterProfile();
+        var pts = new PointF[180];
+        for (int i = 0; i < pts.Length; i++)
+        {
+            double a = i * 2 * Math.PI / pts.Length;
+            double r = profile is { Length: > 0 } ? Transform.OuterRadius(profile, a) / StickCalibration.EdgeMargin : 1;
+            double ox = profile is { Length: > 0 } ? s.StickCenterX : 0, oy = profile is { Length: > 0 } ? s.StickCenterY : 0;
+            pts[i] = new PointF((float)(ox + Math.Cos(a) * r), (float)(oy + Math.Sin(a) * r));
+        }
+        return pts;
+    }
+
     static void DrawZones(Graphics g, Settings s, GraphicsPath boundary, float cx, float cy, float radius, bool followThumb)
     {
         var state = g.Save();
@@ -284,34 +335,37 @@ internal sealed class StickView : Control
             for (int k = 0; k < 4; k++)
                 g.FillPie(fill, -far, -far, 2 * far, 2 * far, 45 + k * 90 - d, 2 * d);
         }
-        // Outer deadzone (max zone): beyond it counts as full tilt. Shaded band at the edge.
-        using (var outerFill = new SolidBrush(Color.FromArgb(34, Theme.Warn)))
-        using (var outerEdge = new Pen(Color.FromArgb(110, Theme.Warn), 1) { DashStyle = System.Drawing.Drawing2D.DashStyle.Dash })
+        // Outer deadzone: where the game already sees full tilt. Measured from the real
+        // pipeline (mode, square, diagonal snap), so it matches every mode exactly. Kept very faint.
+        // Always measured on the raw thumb input (the gray dot), through center, calibration,
+        // rotation and mode, so the gray dot enters the shading exactly when the game hits full tilt.
+        var reach = FullTiltReach(s, raw: true);
+        PointF[] edgePts = PhysicalEdge(s);
+        if (reach != null && followThumb && s.RotationCorrection && s.StickRotationDeg != 0)
         {
-            var region = new Region(new RectangleF(-2 * radius, -2 * radius, 4 * radius, 4 * radius));
-            if (s.MappingMode == StickMappingMode.Axial)
+            // Measured in raw space already; undo the zone rotation applied above.
+            double t = s.StickRotationDeg * Math.PI / 180, c = Math.Cos(t), si = Math.Sin(t);
+            PointF Turn(PointF p) => new((float)(p.X * c - p.Y * si), (float)(p.X * si + p.Y * c));
+            reach = reach.Select(Turn).ToArray(); edgePts = edgePts.Select(Turn).ToArray();
+        }
+        if (reach != null)
+        {
+            // Just a faint dotted line where full tilt starts; the deadzones stay the focus.
+            // Skips directions that never reach full tilt, and stops at the stick's real edge.
+            var clip = g.Clip; g.ResetClip();
+            using (var reachable = new GraphicsPath())
             {
-                float zx = (float)s.XMaxZone * radius, zy = (float)s.YMaxZone * radius;
-                if (s.XMaxZone < 1 || s.YMaxZone < 1)
-                {
-                    region.Exclude(new RectangleF(-zx, -zy, 2 * zx, 2 * zy));
-                    g.FillRegion(outerFill, region);
-                    g.DrawRectangle(outerEdge, -zx, -zy, 2 * zx, 2 * zy);
-                }
+                reachable.AddPolygon(edgePts.Select(p => new PointF(p.X * radius * 1.01f, p.Y * radius * 1.01f)).ToArray());
+                g.SetClip(reachable);
             }
-            else
+            using var outerEdge = new Pen(Color.FromArgb(45, Theme.Text), 1) { DashStyle = DashStyle.Dot };
+            static bool Hit(PointF p) => p.X * p.X + p.Y * p.Y < 1.4f * 1.4f;
+            for (int i = 0; i < reach.Length; i++)
             {
-                double mz = s.MappingMode == StickMappingMode.Radial ? s.RadialMaxZone : s.AngularMaxZone;
-                float z = (float)mz * radius;
-                if (mz < 1)
-                {
-                    using var inside = new GraphicsPath(); inside.AddEllipse(-z, -z, 2 * z, 2 * z);
-                    region.Exclude(inside);
-                    g.FillRegion(outerFill, region);
-                    g.DrawEllipse(outerEdge, -z, -z, 2 * z, 2 * z);
-                }
+                PointF p = reach[i], q = reach[(i + 1) % reach.Length];
+                if (Hit(p) && Hit(q)) g.DrawLine(outerEdge, p.X * radius, p.Y * radius, q.X * radius, q.Y * radius);
             }
-            region.Dispose();
+            g.Clip = clip;
         }
         float dz = (float)s.InnerDeadzone * radius;
         if (dz > 0)
