@@ -1,3 +1,5 @@
+<p align="center"><img src="src/RlRemapper/Assets/logo.png" width="128" alt="RL Remapper logo"></p>
+
 # RL Remapper (Windows x64)
 
 Controller remapper with angle-preserving radial mapping, left-stick cardinal snapping, independent center and axial deadzones, optional Square Stick output, and configurable button/axis mappings. It reads a physical controller through SDL2 and sends a virtual Xbox 360 controller through ViGEm. HidHide keeps the physical controller out of games while letting the remapper read it.
@@ -8,7 +10,34 @@ Download [RLRemapper-Setup.exe from the latest release](https://github.com/Brend
 
 The latest release also includes a source ZIP and a standalone interactive visualizer. Existing profiles keep Angular behavior until you select a different mapping mode.
 
-Version **0.1.10** adds Radial mode, Angular max-zone and output-shape controls, all three remapper modes in the visualizer, grouped profile settings, and controller lifecycle improvements.
+## What's new in 0.2.0
+
+**Stick correction**
+- **Rotation correction** (optional, off by default) for grips that push the stick at an angle: center → make the outline round (calibration) → rotate → mode, so deadzones and snapping stay lined up and full tilt stays even in every direction.
+- **Calibrate left stick**: measures your stick's center and outline in two steps.
+
+**New tuning**
+- **Outer deadzone** on the Simple page (the max zone of the current mode).
+- **Diagonal snap**: directions near 45° become exactly 45°. Works before Square output, so full tilt lands exactly in the corner.
+- **Square strength**: from circle (0%) through rounded square to full square (100%, the original behavior).
+- **Linked X/Y snap width**: a small link icon makes both move together (on by default).
+- **Trigger deadzones**: start deadzone and full-press point for each trigger.
+- **Turbo**: tick any button or trigger to tap it repeatedly while held, at 30–500 ms per tap. Off by default.
+
+**App**
+- New dark interface with **Simple**, **Advanced** and **App** pages. Simple holds the main settings with −/+ buttons and hover help; Advanced is split into sections and shows only the current mode's settings.
+- **Live stick picture**: your raw thumb (gray), what the game receives (blue), a trail of every input, and the deadzone, snap and outer zones. Zones can be lined up with the game or with your thumb when rotation is on, and the outline turns square when Square output is on.
+- **Saved setups**: save, switch and delete named stick setups from the top bar.
+- **Remap buttons** redesigned: guided setup with a checklist and progress bar, plus a manual page with turbo per button.
+- **App page** (all off by default): start remapping when the app opens, start with Windows, minimize to tray, Low CPU mode.
+- New logo, dark title bars and dialogs, and **Reset stick settings to defaults** under Troubleshooting.
+
+**Performance**
+- The virtual controller is only updated when the input actually changes (plus a refresh twice a second), saving up to ~1000 driver calls a second while the stick is still.
+- Optional **Low CPU mode** uses a high-resolution timer instead of a busy wait (about a third of a core instead of a full core, with occasional late inputs, so it's off by default).
+- The live picture draws in under 3 ms per frame, even with a full trail.
+
+**New fresh-install defaults**: Axial, 5% deadzone, 15% X/Y snap width, 95% outer deadzone, 0.05 center blend, Square output on at 100%. Existing settings files are kept as they are.
 
 Run setup as administrator. It includes the self-contained .NET runtime, SDL2, ViGEmClient, signed ViGEmBus and HidHide installers, and Microsoft's x64 Visual C++ runtime. Missing or incomplete dependencies are installed or repaired. The project installer is unsigned; embedded vendor packages are hash-checked and signature-verified.
 
@@ -17,18 +46,18 @@ Setup uses native 64-bit PowerShell and kernel-driver detection. It checks start
 ## Remap controls
 
 1. Connect the physical controller. With multiple eligible gamepads, use **Change…**; otherwise selection is automatic on **Start remapping**.
-2. Stop remapping and open **Remap controls → Controller setup → Start guided setup**.
+2. Stop remapping and open **Remap buttons → Guided setup → Start guided setup**.
 3. Follow **Press A / Cross**, **Press B / Circle**, **Press X / Square**, **Press Y / Triangle**, then the remaining prompts. Release each button before the next prompt. Use **Skip this control** for unavailable controls. Physical inputs are identified and assigned automatically.
-4. Continue guided setup to identify the horizontal and vertical movement of each stick, then both triggers. Return sticks to center and release triggers between prompts. **Advanced controller setup** provides manual button outputs, disabling individual buttons, and axis selection with individual Learn buttons. D-pad hats are forwarded automatically and recognized in guided setup.
+4. Continue guided setup to identify the horizontal and vertical movement of each stick, then both triggers. Return sticks to center and release triggers between prompts. **Manual setup and turbo** provides manual button outputs, disabling individual buttons, a Turbo tick box per button and trigger, the turbo speed, and axis selection with individual Detect buttons. D-pad hats are forwarded automatically and recognized in guided setup.
 5. **Save mappings** keeps edits; **Cancel** discards them, including a pending **Reset mappings**. Press **Start remapping** when finished. Assign game actions such as Jump and Boost in Rocket League's controls menu.
 
-The top bar shows the controller, a single Start/Stop remapping button, Remap controls, and a Troubleshooting menu. Controller selection opens automatically when needed. The Troubleshooting menu directly contains Fix Player 2 assignment, View controller inputs, and Restore controller visibility. Running status stays separate from settings confirmations. Apply changes sits below the settings and is enabled after an edit.
+The top bar shows the controller, a single Start/Stop remapping button, Remap buttons, the Troubleshooting menu and Saved setups. Controller selection opens automatically when needed. The Troubleshooting menu contains Fix Player 2 assignment, Calibrate left stick, View controller inputs, Restore controller visibility, and Reset stick settings to defaults. Running status stays separate from settings confirmations. The Simple and App pages apply changes instantly; on the Advanced page, Apply changes is enabled after an edit.
 
-Snap/deadzone and polling settings remain in the settings grid; **Apply changes** publishes those settings to the running loop. Settings live in `%LOCALAPPDATA%\RlRemapper\settings.json`. Polling supports 50–1000 Hz without reading config from disk per frame. Turbo jump is not included.
+Snap/deadzone and polling settings remain in the settings grid; **Apply changes** publishes those settings to the running loop. Settings live in `%LOCALAPPDATA%\RlRemapper\settings.json`. Polling supports 50–1000 Hz without reading config from disk per frame. Turbo is available per button and trigger (see Remap buttons).
 
 ## Stick mapping
 
-Choose **Profile → Profile**, select a mode, then **Apply changes**. Fresh installations without saved settings start in **Axial** with the preset below. Existing saved profiles are preserved, including **Angular** for older settings files without a mode. Mode-specific settings stay saved when switching modes.
+Pick **Axial**, **Radial** or **Angular** on the Simple page (or **Advanced → Stick → Profile**, then **Apply changes**). Fresh installations without saved settings start in **Axial** with the preset below. Existing saved profiles are preserved, including **Angular** for older settings files without a mode. Mode-specific settings stay saved when switching modes.
 
 | Mode | Mapping behavior | Controls |
 | --- | --- | --- |
@@ -54,14 +83,14 @@ The original mode keeps its existing behavior. **Inner deadzone** is a hard circ
 
 | Control | Fresh-install default | Effect in Axial |
 | --- | --- | --- |
-| Inner deadzone | `0.02` | Circular region with zero output, independent of the two axial strip widths. |
-| X snap width (north/south) | `0.20` | Suppresses X in a vertical strip near north/south outside the center transition. |
-| Y snap width (east/west) | `0.20` | Suppresses Y in a horizontal strip near east/west outside the center transition. |
-| Center blend width | `0.50` | Size of the small transition around the overlapping strips and inner circle. Larger values restore center response over a larger area. |
+| Inner deadzone | `0.05` | Circular region with zero output, independent of the two axial strip widths. |
+| X snap width (north/south) | `0.15` | Suppresses X in a vertical strip near north/south outside the center transition. |
+| Y snap width (east/west) | `0.15` | Suppresses Y in a horizontal strip near east/west outside the center transition. |
+| Center blend width | `0.05` | Size of the small transition around the overlapping strips and inner circle. Larger values restore center response over a larger area. |
 | X / Y anti-deadzone | `0` | Separate minimum active output on each axis, useful when the receiving game has a deadzone. |
-| X / Y max zone | `0.707` | Input travel where that axis reaches full scaled output. Lower values reach it sooner. |
+| X / Y max zone | `0.95` | Input travel where that axis reaches full scaled output. Lower values reach it sooner. |
 | X / Y max output | `1` | Caps each scaled axis before anti-deadzone and squaring; it is not a final output ceiling. |
-| Square Stick | `False` | Enables DS4-style circle-to-square expansion after the axis response. |
+| Square Stick | `True` | Enables DS4-style circle-to-square expansion after the axis response. |
 | Square roundness | `0` | `0` applies full squaring throughout travel; higher values retain a rounder center. Range: `0–1000`. |
 
 The center transition recovers diagonal output that ordinary axial deadzones would suppress. Its outer boundary is the union of a rectangle with half-widths **X snap width + Center blend width** and **Y snap width + Center blend width**, and a circle with radius **Inner deadzone + Center blend width**. Within that boundary, a smooth direction blend connects the input direction near the inner circle to the ordinary axial direction at the boundary, while the pre-response magnitude rises linearly along each input ray. This changes a small surrounding region as well as the exact strip overlap so the recovered output can join the exterior mapping continuously.
@@ -111,6 +140,7 @@ Optional local tools are recognized at `build/tools/dotnet/dotnet.exe` and `buil
 
 ```powershell
 dotnet run --project tests/TransformChecks/TransformChecks.csproj
+dotnet run --project tests/MainFormChecks/MainFormChecks.csproj -- <folder for screenshots>
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/InstallerChecks.ps1
 ```
 

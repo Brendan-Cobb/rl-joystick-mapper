@@ -21,19 +21,20 @@ internal static class Checks
         var apply = Field<Button>("save");
         Assert(start.Text == "Start remapping" && !apply.Enabled, "Idle actions incorrect");
         var grid = Field<PropertyGrid>("grid");
+        grid.SelectedObject.GetType().GetProperty("Sections")!.SetValue(grid.SelectedObject, null); // all sections
         var properties = System.ComponentModel.TypeDescriptor.GetProperties(grid.SelectedObject);
         foreach (string category in new[] { "Radial", "Axial", "Angular" })
-            Assert(properties.Cast<System.ComponentModel.PropertyDescriptor>().Any(p => p.Category == category && p.DisplayName == "Inner deadzone"), "Profile missing its deadzone setting");
-        Assert(properties.Cast<System.ComponentModel.PropertyDescriptor>().Where(p => p.Name.Contains("XSnapWidth") || p.Name.Contains("XMaxZone") || p.Name.Contains("YMaxOutput")).All(p => p.Category == "Axial"), "Axial settings are scattered");
+            Assert(properties.Cast<System.ComponentModel.PropertyDescriptor>().Any(p => p.Category.Trim() == category && p.DisplayName == "Inner deadzone"), "Profile missing its deadzone setting");
+        Assert(properties.Cast<System.ComponentModel.PropertyDescriptor>().Where(p => p.Name.Contains("XSnapWidth") || p.Name.Contains("XMaxZone") || p.Name.Contains("YMaxOutput")).All(p => p.Category.Trim() == "Axial"), "Axial settings are scattered");
         properties["Radial.RadialMaxOutput"]!.SetValue(grid.SelectedObject, .8);
         Assert(Field<Settings>("current").RadialMaxOutput == .8, "Grouped setting did not edit the underlying profile");
-        Assert(properties["Angular.AngularMaxZone"]?.Category == "Angular" && properties["Angular.AngularSquareOutput"]?.Category == "Angular", "Angular controls missing from grouped settings");
+        Assert(properties["Angular.AngularMaxZone"]?.Category.Trim() == "Angular" && properties["Angular.AngularSquareOutput"]?.Category.Trim() == "Angular", "Angular controls missing from grouped settings");
         properties["Angular.AngularSquareOutput"]!.SetValue(grid.SelectedObject, false);
         Assert(!Field<Settings>("current").AngularSquareOutput && Field<Settings>("current").SquareStick, "Angular shape changed another profile");
         Assert(Enum.GetNames<StickMappingMode>().Order().SequenceEqual(new[] { "Angular", "Axial", "Radial" }), "Old profile names remain");
 
         typeof(PropertyGrid).GetMethod("OnPropertyValueChanged", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(grid, [new PropertyValueChangedEventArgs(null!, null)]);
-        Assert(apply.Enabled && Field<Label>("state").Text == "Remapping off", "Editing overwrote status or failed to enable Apply");
+        Assert(apply.Enabled && Field<Label>("state").Text.EndsWith("Remapping off"), "Editing overwrote status or failed to enable Apply");
         Call("SetBusy", true);
         Assert(start.Text == "Stop remapping" && !Field<Button>("select").Enabled && !Field<Button>("remap").Enabled, "Running controls incorrect");
         using var cancel = new CancellationTokenSource();

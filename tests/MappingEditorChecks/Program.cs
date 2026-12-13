@@ -35,7 +35,7 @@ internal static class Checks
         apply.Invoke(form, [3]);
         if ((string)grid.Rows[3].Cells[1].Value != "a" || (string)grid.Rows[0].Cells[1].Value != "none") throw new Exception("Guided assignment retained duplicate A binding.");
         if (!controls.OfType<Label>().Any(label => label.Text == "Press B / Circle")) throw new Exception("Guided setup did not advance to B/Circle.");
-        if (tabs.TabPages.Count != 2 || tabs.TabPages[0].Text != "Controller setup" || tabs.TabPages[1].Text != "Advanced controller setup") throw new Exception("Expected two controller setup tabs.");
+        if (tabs.TabPages.Count != 2 || tabs.TabPages[0].Text != "Guided setup" || tabs.TabPages[1].Text != "Manual setup") throw new Exception("Expected two controller setup tabs.");
         var next = editorType.GetMethod("NextGuidedStep", BindingFlags.Instance | BindingFlags.NonPublic)!;
         var readAxes = editorType.GetMethod("ReadGuidedAxes", BindingFlags.Instance | BindingFlags.NonPublic)!;
         var guideStep = editorType.GetField("guideStep", BindingFlags.Instance | BindingFlags.NonPublic)!;

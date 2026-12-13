@@ -72,15 +72,115 @@ public sealed class Settings
     [Category("Radial / axial square stick")][DisplayName("Square roundness")]
     [Description("Radial and Axial: exponent from 0 to 1000 controlling Square Stick strength by radius. 0 applies full squaring throughout travel; larger values preserve a rounder center.")]
     public double SquareRoundness { get; set; } = 0;
-    [Category("Controller")] public int ControllerIndex { get; set; }
-    [Category("Controller")] public int StickXAxis { get; set; } = 0;
-    [Category("Controller")] public int StickYAxis { get; set; } = 1;
-    [Category("Controller")] public int RightStickXAxis { get; set; } = 3;
-    [Category("Controller")] public int RightStickYAxis { get; set; } = 4;
-    [Category("Controller")] public int LeftTriggerAxis { get; set; } = 2;
-    [Category("Controller")] public int RightTriggerAxis { get; set; } = 5;
-    [Category("Controller")][ReadOnly(true)][Description("Set with Change next to the controller name. This controller stays hidden until you explicitly choose Restore controller visibility under Troubleshooting.")] public string DevicePath { get; set; } = "";
-    [Category("Performance")] public int PollRateHz { get; set; } = 1000;
+    [Category("Stick correction")][DisplayName("Rotation correction")]
+    [Description("Turns the whole stick correction (center, make round, rotate) on or off. When off, the stick goes straight to the profile untouched. Calibrate the left stick before using it.")]
+    public bool RotationCorrection { get => StickRotationEnabled ?? StickRotationDeg != 0; set => StickRotationEnabled = value; }
+    /// <summary>Stored switch. Missing in older settings files: then rotation counts as on only if an angle was already set.</summary>
+    [Browsable(false)]
+    public bool? StickRotationEnabled { get; set; }
+    [Category("Stick correction")][DisplayName("Rotation (degrees)")]
+    [Description("Rotates the left stick before every mapping mode, from -45 to 45 degrees. Positive turns clockwise: use it when your intended 'up' registers slightly to the left. For an even shape at every angle, run Troubleshooting → Calibrate left stick first.")]
+    public double StickRotationDeg { get; set; }
+    [Category("Stick correction")][DisplayName("Center X")][ReadOnly(true)]
+    [Description("Rest position offset measured by Calibrate left stick. Subtracted before rotation.")]
+    public double StickCenterX { get; set; }
+    [Category("Stick correction")][DisplayName("Center Y")][ReadOnly(true)]
+    [Description("Rest position offset measured by Calibrate left stick. Subtracted before rotation.")]
+    public double StickCenterY { get; set; }
+    [Category("Stick correction")][DisplayName("Shape calibrated")]
+    [Description("Whether a full-tilt outline is stored. When it is, every direction is rescaled so full tilt reads exactly 1 before rotating. Recalibrate under Troubleshooting.")]
+    public bool ShapeCalibrated => !string.IsNullOrWhiteSpace(StickOuterProfile);
+    /// <summary>Comma-separated full-tilt radii in evenly spaced directions (bin 0 = +X). Empty disables shape correction.</summary>
+    [Browsable(false)]
+    public string StickOuterProfile { get; set; } = "";
+    public const int ProfileBins = 72;
+    public double[]? ParseOuterProfile()
+    {
+        if (string.IsNullOrWhiteSpace(StickOuterProfile)) return null;
+        var values = StickOuterProfile.Split(',', StringSplitOptions.TrimEntries)
+            .Select(v => double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double d) ? d : double.NaN).ToArray();
+        if (values.Length < 8 || values.Any(v => !double.IsFinite(v) || v < 0.2 || v > 2))
+            throw new ArgumentException("Stored stick shape calibration is invalid. Recalibrate the left stick.");
+        return values;
+    }
+    /// <summary>Live stick picture: show the gray "your thumb" dot.</summary>
+    [Browsable(false)] public bool ShowThumbDot { get; set; } = true;
+    /// <summary>Live stick picture: show the blue "game sees" dot and its trail.</summary>
+    [Browsable(false)] public bool ShowGameDot { get; set; } = true;
+    /// <summary>Live stick picture: show the deadzone and snap zones.</summary>
+    [Browsable(false)] public bool ShowZones { get; set; } = true;
+    /// <summary>Live stick picture: draw the zones lined up with your thumb (turned by the rotation) instead of with what the game sees.</summary>
+    [Browsable(false)] public bool ZonesFollowThumb { get; set; }
+    /// <summary>Simple page: X and Y snap width move together.</summary>
+    [Browsable(false)] public bool LinkSnapWidths { get; set; } = true;
+    [Category("Radial / axial square stick")][DisplayName("Square strength")]
+    [Description("How far Square output stretches toward the corners, from 0 to 1. 1 = full square (full tilt reaches the corners, the original behavior). Lower values give a square with rounded corners (a squircle): straight directions are unchanged, diagonals reach partway into the corners (0.5 ≈ 84%). 0 = plain circle. Used by every mode.")]
+    public double SquareStrength { get; set; } = 1;
+    [Category("Profile")][DisplayName("Diagonal snap (degrees)")]
+    [Description("Directions this close to a perfect 45° diagonal become exactly 45°, so clean diagonals are easier to hit. 0 = off. Other directions are spread out smoothly so nothing jumps, and straight up/down/left/right are unchanged. Works in every mode, after everything else. Around 3–8 is a good start.")]
+    public double DiagonalSnapDeg { get; set; }
+    /// <summary>Shape of the output edge for the current mode: 0 = circle, up to 1 = full square.</summary>
+    [System.Text.Json.Serialization.JsonIgnore][Browsable(false)]
+    public double SquareOutputStrength => (MappingMode == StickMappingMode.Angular ? AngularSquareOutput : SquareStick) ? SquareStrength : 0;
+
+    [Category("Triggers")][DisplayName("Left trigger: start deadzone")]
+    [Description("Light pulls of the left trigger below this (0 to 1) are ignored. Stops a sensitive or worn trigger from creeping. 0 = off.")]
+    public double LeftTriggerDeadzone { get; set; }
+    [Category("Triggers")][DisplayName("Left trigger: full press at")]
+    [Description("Pulling the left trigger this far (0 to 1) already counts as fully pressed, so you don't have to press all the way down. 1 = off.")]
+    public double LeftTriggerMaxZone { get; set; } = 1;
+    [Category("Triggers")][DisplayName("Right trigger: start deadzone")]
+    [Description("Light pulls of the right trigger below this (0 to 1) are ignored. Stops a sensitive or worn trigger from creeping. 0 = off.")]
+    public double RightTriggerDeadzone { get; set; }
+    [Category("Triggers")][DisplayName("Right trigger: full press at")]
+    [Description("Pulling the right trigger this far (0 to 1) already counts as fully pressed, so you don't have to press all the way down. 1 = off.")]
+    public double RightTriggerMaxZone { get; set; } = 1;
+
+    [Category("Turbo")][DisplayName("Turbo buttons")]
+    [Editor(typeof(TurboButtonsEditor), typeof(System.Drawing.Design.UITypeEditor))]
+    [Description("While you hold one of these, it is tapped over and over at the turbo speed. Click the arrow and tick the buttons. Counts as a macro: fine in casual play, but some tournaments ban it. Don't also turn on your controller's own turbo for the same button.")]
+    public TurboButtons TurboButtons { get; set; }
+    [Category("Turbo")][DisplayName("Turbo speed (ms per tap)")]
+    [Description("Time for one tap (press and release), from 30 to 500 ms. 80 ms ≈ 12 taps a second, 100 ms = 10. Rocket League reads input about 120 times a second, so faster than 30 ms could get missed.")]
+    public int TurboTapMs { get; set; } = 80;
+
+    [Category("Controller")][DisplayName("Controller number")]
+    [Description("Which physical controller to use when several are connected: 0 is the first, 1 the second, and so on.")]
+    public int ControllerIndex { get; set; }
+    [Category("Controller")][DisplayName("Left stick: left/right axis")]
+    [Description("Which of the controller's axes moves when you push the left stick left or right. Set automatically by Remap buttons; see Troubleshooting → View controller inputs.")]
+    public int StickXAxis { get; set; } = 0;
+    [Category("Controller")][DisplayName("Left stick: up/down axis")]
+    [Description("Which of the controller's axes moves when you push the left stick up or down.")]
+    public int StickYAxis { get; set; } = 1;
+    [Category("Controller")][DisplayName("Right stick: left/right axis")]
+    [Description("Which of the controller's axes moves when you push the right stick left or right.")]
+    public int RightStickXAxis { get; set; } = 3;
+    [Category("Controller")][DisplayName("Right stick: up/down axis")]
+    [Description("Which of the controller's axes moves when you push the right stick up or down.")]
+    public int RightStickYAxis { get; set; } = 4;
+    [Category("Controller")][DisplayName("Left trigger axis")]
+    [Description("Which of the controller's axes moves when you pull the left trigger.")]
+    public int LeftTriggerAxis { get; set; } = 2;
+    [Category("Controller")][DisplayName("Right trigger axis")]
+    [Description("Which of the controller's axes moves when you pull the right trigger.")]
+    public int RightTriggerAxis { get; set; } = 5;
+    [Category("Controller")][ReadOnly(true)][DisplayName("Device ID")][Description("Windows' ID for your chosen controller. Set with Change next to the controller name. This controller stays hidden until you explicitly choose Restore controller visibility under Troubleshooting.")] public string DevicePath { get; set; } = "";
+    [Category("Performance")][DisplayName("Updates per second")]
+    [Description("How many times per second the controller is read and sent to the game (50–1000). 1000 gives the lowest delay. Lower values use less CPU.")]
+    public int PollRateHz { get; set; } = 1000;
+    [Category("App")][DisplayName("Low CPU mode")]
+    [Description("Sleeps between updates instead of waiting actively. Uses far less CPU (about a third of one core instead of a full core at 1000 Hz), but in testing about one update every couple of seconds arrived 1–9 ms late. Leave off for the most consistent input; turn on for laptops on battery or CPU-limited games.")]
+    public bool LowCpuMode { get; set; }
+    [Category("App")][DisplayName("Start remapping when the app opens")]
+    [Description("Starts remapping automatically as soon as RL Remapper opens.")]
+    public bool AutoStartRemapping { get; set; }
+    [Category("App")][DisplayName("Start with Windows")]
+    [Description("Opens RL Remapper automatically when you sign in to Windows.")]
+    public bool StartWithWindows { get; set; }
+    [Category("App")][DisplayName("Minimize to tray")]
+    [Description("Minimizing hides the window to the small icons by the clock instead of the taskbar. Double-click the icon to bring it back.")]
+    public bool MinimizeToTray { get; set; }
     [Browsable(false)]
     public string ButtonMappings { get; set; } = "0=a\n1=b\n2=x\n3=y\n4=lb\n5=rb\n6=back\n7=start\n8=l3\n9=r3";
 
@@ -90,18 +190,24 @@ public sealed class Settings
     public static Settings CreateDefault() => new()
     {
         MappingMode = StickMappingMode.Axial,
-        InnerDeadzone = 0.02,
-        XSnapWidth = 0.2,
-        YSnapWidth = 0.2,
-        CenterBlendWidth = 0.5,
+        InnerDeadzone = 0.05,
+        XSnapWidth = 0.15,
+        YSnapWidth = 0.15,
+        CenterBlendWidth = 0.05,
         XAntiDeadzone = 0,
         YAntiDeadzone = 0,
-        XMaxZone = 0.707,
-        YMaxZone = 0.707,
+        XMaxZone = 0.95,
+        YMaxZone = 0.95,
         XMaxOutput = 1,
         YMaxOutput = 1,
-        SquareStick = false,
-        SquareRoundness = 0
+        SquareStick = true,
+        SquareRoundness = 0,
+        SquareStrength = 1,
+        SnapAngleDeg = 14,
+        AngularMaxZone = 0.9,
+        AngularSquareOutput = true,
+        TurboTapMs = 90,
+        ShowThumbDot = false,
     };
     public static Settings Load() => File.Exists(PathOnDisk) ? JsonSerializer.Deserialize<Settings>(File.ReadAllText(PathOnDisk)) ?? CreateDefault() : CreateDefault();
     public void Save()
@@ -142,6 +248,22 @@ public sealed class Settings
         }
         if (MappingMode != StickMappingMode.Angular && (!double.IsFinite(SquareRoundness) || SquareRoundness is < 0 or > 1000))
             throw new ArgumentException("Square roundness must be a finite value from 0 to 1000.");
+        if (!UnitRange(LeftTriggerDeadzone) || !UnitRange(LeftTriggerMaxZone) || LeftTriggerDeadzone >= LeftTriggerMaxZone
+            || !UnitRange(RightTriggerDeadzone) || !UnitRange(RightTriggerMaxZone) || RightTriggerDeadzone >= RightTriggerMaxZone)
+            throw new ArgumentException("Each trigger's start deadzone must be lower than its full-press point, both from 0 to 1.");
+        if (TurboTapMs is < 30 or > 500)
+            throw new ArgumentException("Turbo speed must be from 30 to 500 ms per tap.");
+        if (((int)TurboButtons & ~0x3FFFF) != 0)
+            throw new ArgumentException("Unknown turbo button.");
+        if (!double.IsFinite(DiagonalSnapDeg) || DiagonalSnapDeg is < 0 or > 20)
+            throw new ArgumentException("Diagonal snap must be from 0 to 20 degrees.");
+        if (!UnitRange(SquareStrength))
+            throw new ArgumentException("Square strength must be a finite value from 0 to 1.");
+        if (!double.IsFinite(StickRotationDeg) || StickRotationDeg is < -45 or > 45)
+            throw new ArgumentException("Stick rotation must be a finite value from -45 to 45 degrees.");
+        if (!double.IsFinite(StickCenterX) || !double.IsFinite(StickCenterY) || Math.Abs(StickCenterX) > 0.5 || Math.Abs(StickCenterY) > 0.5)
+            throw new ArgumentException("Stick center offsets must be within ±0.5. Recalibrate the left stick.");
+        _ = ParseOuterProfile();
         foreach (int axis in new[] { StickXAxis, StickYAxis, RightStickXAxis, RightStickYAxis, LeftTriggerAxis, RightTriggerAxis })
             if (axis < 0 || axis > 255) throw new ArgumentException("Axis indices must be 0–255.");
         _ = ParseButtons();
