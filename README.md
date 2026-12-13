@@ -13,12 +13,13 @@ The latest release also includes a source ZIP and a standalone interactive visua
 ## What's new in 0.2.0
 
 **Stick correction**
-- **Circularity: Native | Perfect circle** (Native by default). Native uses the controller's own outline; most sticks reach a bit further in the diagonals. Perfect circle centers the stick and makes it perfectly round from your calibration, then optionally corrects the **Angle** of a turned grip: center → make round → rotate → mode, so deadzones and snapping stay lined up and full tilt stays even in every direction.
+- **Circularity: Native | Perfect circle** (Native by default). Native uses the controller's own outline; most sticks reach a bit further in the diagonals. Perfect circle centers the stick and makes it perfectly round from your calibration, then optionally corrects the **Angle** of a turned grip (the calibrated outline is gently smoothed so rotating doesn't wobble): center → make round → rotate → mode, so deadzones and snapping stay lined up and full tilt stays even in every direction.
 - **Calibrate left stick**: measures your stick's center and outline in two steps, with a live picture whose edge ring turns from red to green as you circle.
 
 **New tuning**
 - **Outer deadzone** on the Simple page (the max zone of the current mode).
 - **Diagonal snap**: directions near 45° become exactly 45°. Works before Square output, so full tilt lands exactly in the corner.
+- **Sensitivity** (100–150%, off by default): scales the stick equally in every direction, then caps each axis at full. A square without stretching: at 141% a full diagonal reaches the corner, and straight directions are full at about 71% of the push. Works with or without Square output.
 - **Square strength**: from circle (0%) through rounded square to full square (100%, the original behavior).
 - **Linked X/Y snap width**: a small link icon makes both move together (on by default).
 - **Trigger deadzones**: start deadzone and full-press point for each trigger.
@@ -26,7 +27,7 @@ The latest release also includes a source ZIP and a standalone interactive visua
 
 **App**
 - New dark interface with **Simple**, **Advanced** and **App** pages. Simple holds the main settings with −/+ buttons and hover help; Advanced is split into sections and shows only the current mode's settings.
-- **Live stick picture**: your raw thumb (gray), what the game receives (blue), a trail of every input, and the deadzone, snap and outer zones. Zones can be lined up with your thumb (default) or the game when Perfect circle is on, and the outline turns square when Square output is on. A faint dotted line shows where the game already sees full tilt, worked out from your real stick, calibration, mode and square output.
+- **Live stick picture**: your raw thumb (gray), what the game receives (blue), a trail of every input, and the deadzone, snap and outer zones. Zones can be lined up with your thumb (default) or the game when Perfect circle is on, and the outline turns square when Square output is on. A faint dotted line shows where the game already sees full tilt, worked out from your real stick, calibration, mode, square output and sensitivity; it lines up with Game or Thumb like the other zones.
 - **Saved setups**: save, switch and delete named stick setups from the top bar.
 - **Remap buttons** redesigned: guided setup with a checklist and progress bar, plus a manual page with turbo per button.
 - **App page** (all off by default): start remapping when the app opens, start with Windows, minimize to tray, Low CPU mode.

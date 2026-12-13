@@ -16,7 +16,7 @@ public static class Setups
         nameof(Settings.XSnapWidth), nameof(Settings.YSnapWidth), nameof(Settings.CenterBlendWidth),
         nameof(Settings.XAntiDeadzone), nameof(Settings.XMaxZone), nameof(Settings.XMaxOutput),
         nameof(Settings.YAntiDeadzone), nameof(Settings.YMaxZone), nameof(Settings.YMaxOutput),
-        nameof(Settings.SquareStick), nameof(Settings.SquareRoundness), nameof(Settings.SquareStrength),
+        nameof(Settings.SquareStick), nameof(Settings.SquareRoundness), nameof(Settings.SquareStrength), nameof(Settings.Sensitivity),
         nameof(Settings.StickRotationDeg), nameof(Settings.StickRotationEnabled) ];
 
     public static string Folder { get; set; } = Path.Combine(Path.GetDirectoryName(Settings.PathOnDisk)!, "setups");

@@ -189,7 +189,7 @@ internal sealed class StickView : Control
         // With Square output on, the game receives a square range, so draw a square.
         bool square = cfg.MappingMode == StickMappingMode.Angular ? cfg.AngularSquareOutput : cfg.SquareStick;
         double strength = square ? cfg.SquareStrength : 0;
-        using var boundary = Boundary(cx, cy, radius, strength);
+        using var boundary = Boundary(cx, cy, radius, strength, cfg.Sensitivity);
         using (var fill = new SolidBrush(Theme.Back)) g.FillPath(fill, boundary);
         using (var pen = new Pen(Theme.Line, 1.5f)) g.DrawPath(pen, boundary);
         using (var guide = new Pen(Theme.Line, 1) { DashStyle = DashStyle.Dot })
@@ -264,10 +264,11 @@ internal sealed class StickView : Control
             if (raw) (x, y) = Transform.CorrectStick(x, y, s, profile);
             var (ox, oy) = Transform.ApplyStick(x, y, s);
             (ox, oy) = Transform.SnapDiagonals(ox, oy, s.DiagonalSnapDeg, strength);
+            (ox, oy) = Transform.Sensitivity(ox, oy, s.Sensitivity);
             double m = Math.Sqrt(ox * ox + oy * oy);
             if (m < 1e-6) return false;
             double ux = Math.Abs(ox / m), uy = Math.Abs(oy / m);
-            double edge = strength >= 1 ? 1 / Math.Max(ux, uy) : Transform.SquircleRadius(ux, uy, strength);
+            double edge = OutputEdge(ux, uy, strength, s.Sensitivity);
             return m >= edge * 0.985;
         }
         for (int i = 0; i < steps; i++)
@@ -339,8 +340,12 @@ internal sealed class StickView : Control
         // pipeline (mode, square, diagonal snap), so it matches every mode exactly. Kept very faint.
         // Always measured on the raw thumb input (the gray dot), through center, calibration,
         // rotation and mode, so the gray dot enters the shading exactly when the game hits full tilt.
-        var reach = FullTiltReach(s, raw: true);
-        PointF[] edgePts = PhysicalEdge(s);
+        // Lined up like the other zones: with Game (or no correction) it is drawn straight, as the
+        // game sees it; with Thumb it is measured on the raw input, so it turns with Angle.
+        bool thumbSpace = followThumb || !s.RotationCorrection; // Native: raw and game input are the same
+        var reach = FullTiltReach(s, raw: thumbSpace);
+        PointF[] edgePts = thumbSpace ? PhysicalEdge(s)
+            : Enumerable.Range(0, 180).Select(i => new PointF((float)Math.Cos(i * Math.PI / 90) * 1.03f, (float)Math.Sin(i * Math.PI / 90) * 1.03f)).ToArray();
         if (reach != null && followThumb && s.RotationCorrection && s.StickRotationDeg != 0)
         {
             // Measured in raw space already; undo the zone rotation applied above.
@@ -381,10 +386,29 @@ internal sealed class StickView : Control
     /// Outline of the range the game receives: circle (strength 0), square (1), or the squircle
     /// in between, using the same outline as Transform.Square at full tilt.
     /// </summary>
-    static GraphicsPath Boundary(float cx, float cy, float radius, double strength)
+    /// <summary>Edge of the game's output range in one direction: the output shape, scaled by sensitivity, capped by the square.</summary>
+    static double OutputEdge(double ux, double uy, double strength, double gain)
+    {
+        ux = Math.Abs(ux); uy = Math.Abs(uy);
+        double square = 1 / Math.Max(ux, uy);
+        double shape = strength >= 1 ? square : Transform.SquircleRadius(ux, uy, strength);
+        return Math.Min(shape * gain, square);
+    }
+
+    static GraphicsPath Boundary(float cx, float cy, float radius, double strength, double gain = 1)
     {
         var path = new GraphicsPath();
-        if (strength <= 0) path.AddEllipse(cx - radius, cy - radius, 2 * radius, 2 * radius);
+        if (gain > 1 && strength < 1)
+        {
+            var pts = new PointF[360];
+            for (int i = 0; i < pts.Length; i++)
+            {
+                double a = i * Math.PI / 180, c = Math.Cos(a), s = Math.Sin(a), r = OutputEdge(c, s, strength, gain);
+                pts[i] = new PointF(cx + (float)(c * r) * radius, cy + (float)(s * r) * radius);
+            }
+            path.AddPolygon(pts);
+        }
+        else if (strength <= 0) path.AddEllipse(cx - radius, cy - radius, 2 * radius, 2 * radius);
         else if (strength >= 1) path.AddRectangle(new RectangleF(cx - radius, cy - radius, 2 * radius, 2 * radius));
         else
         {

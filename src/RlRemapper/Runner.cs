@@ -122,6 +122,7 @@ internal sealed class Runner
                 var (cx, cy) = Transform.CorrectStick(rawX, rawY, cfg, outerProfile);
                 var (x, y) = Transform.ApplyStick(cx, cy, cfg);
                 if (cfg.DiagonalSnapDeg > 0) (x, y) = Transform.SnapDiagonals(x, y, cfg.DiagonalSnapDeg, cfg.SquareOutputStrength);
+                (x, y) = Transform.Sensitivity(x, y, cfg.Sensitivity);
                 LiveStick.Publish(rawX, rawY, x, y);
                 double rx = Sdl.Axis(js, cfg.RightStickXAxis), ry = Sdl.Axis(js, cfg.RightStickYAxis);
                 if (Math.Sqrt(rx * rx + ry * ry) < cfg.InnerDeadzone) rx = ry = 0;

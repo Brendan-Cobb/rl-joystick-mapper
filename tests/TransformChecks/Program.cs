@@ -59,3 +59,4 @@ SetupChecks.Run();
 SquareStrengthChecks.Run();
 TriggerTurboChecks.Run();
 DiagonalSnapChecks.Run();
+SensitivityChecks.Run();

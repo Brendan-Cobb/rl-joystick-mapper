@@ -101,7 +101,10 @@ public sealed class Settings
             .Select(v => double.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double d) ? d : double.NaN).ToArray();
         if (values.Length < 8 || values.Any(v => !double.IsFinite(v) || v < 0.2 || v > 2))
             throw new ArgumentException("Stored stick shape calibration is invalid. Recalibrate the left stick.");
-        return values;
+        // Gentle smoothing ([1,2,1]/4 around the circle) removes the small bumps left by
+        // circling by hand, so the rounded stick doesn't wobble when it is rotated.
+        int n = values.Length;
+        return Enumerable.Range(0, n).Select(i => (values[(i + n - 1) % n] + 2 * values[i] + values[(i + 1) % n]) / 4).ToArray();
     }
     /// <summary>Live stick picture: show the gray "your thumb" dot.</summary>
     [Browsable(false)] public bool ShowThumbDot { get; set; } = true;
@@ -116,6 +119,9 @@ public sealed class Settings
     [Category("Radial / axial square stick")][DisplayName("Square strength")]
     [Description("How far Square output stretches toward the corners, from 0 to 1. 1 = full square (full tilt reaches the corners, the original behavior). Lower values give a square with rounded corners (a squircle): straight directions are unchanged, diagonals reach partway into the corners (0.5 ≈ 84%). 0 = plain circle. Used by every mode.")]
     public double SquareStrength { get; set; } = 1;
+    [Category("Profile")][DisplayName("Sensitivity")]
+    [Description("Scales the whole stick up by the same amount in every direction, then caps each axis at full. A square without stretching: 1 = off; 1.41 = full tilt reaches the corners, but straight directions are full at about 71% of the push. Works with or without Square output.")]
+    public double Sensitivity { get; set; } = 1;
     [Category("Profile")][DisplayName("Diagonal snap (degrees)")]
     [Description("Directions this close to a perfect 45° diagonal become exactly 45°, so clean diagonals are easier to hit. 0 = off. Other directions are spread out smoothly so nothing jumps, and straight up/down/left/right are unchanged. Works in every mode, after everything else. Around 3–8 is a good start.")]
     public double DiagonalSnapDeg { get; set; }
@@ -257,6 +263,8 @@ public sealed class Settings
             throw new ArgumentException("Unknown turbo button.");
         if (!double.IsFinite(DiagonalSnapDeg) || DiagonalSnapDeg is < 0 or > 20)
             throw new ArgumentException("Diagonal snap must be from 0 to 20 degrees.");
+        if (!double.IsFinite(Sensitivity) || Sensitivity is < 1 or > 1.5)
+            throw new ArgumentException("Sensitivity must be from 1 to 1.5.");
         if (!UnitRange(SquareStrength))
             throw new ArgumentException("Square strength must be a finite value from 0 to 1.");
         if (!double.IsFinite(StickRotationDeg) || StickRotationDeg is < -45 or > 45)

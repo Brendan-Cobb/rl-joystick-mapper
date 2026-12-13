@@ -129,10 +129,12 @@ public static class Transform
     public static double OuterRadius(double[] profile, double angle)
     {
         double position = (angle / (2 * Math.PI) + 1) % 1 * profile.Length;
-        int lower = (int)Math.Floor(position) % profile.Length;
-        int upper = (lower + 1) % profile.Length;
+        // Smooth curve through the measured directions (periodic Catmull-Rom), not straight
+        // segments, so there are no small corners between them.
+        int n = profile.Length, i1 = (int)Math.Floor(position) % n;
         double t = position - Math.Floor(position);
-        return profile[lower] + (profile[upper] - profile[lower]) * t;
+        double p0 = profile[(i1 + n - 1) % n], p1 = profile[i1], p2 = profile[(i1 + 1) % n], p3 = profile[(i1 + 2) % n];
+        return p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
     }
 
     static double AxialTravel(double value, double strip, double maxZone) =>
@@ -236,6 +238,13 @@ public static class Transform
         double a = degrees * (Math.PI / 180), c = Math.Cos(a), s = Math.Sin(a);
         return squareStrength >= 1 ? 1 / Math.Max(c, s) : SquircleRadius(c, s, squareStrength);
     }
+
+    /// <summary>
+    /// Sensitivity: scale both axes by the same gain (no change of direction, nothing stretched),
+    /// then cap each axis at ±1. With gain √2 a full push reaches the corners, like DS4Windows' sensitivity.
+    /// </summary>
+    public static (double X, double Y) Sensitivity(double x, double y, double gain) =>
+        gain == 1 ? (x, y) : (Math.Clamp(x * gain, -1, 1), Math.Clamp(y * gain, -1, 1));
 
     /// <summary>Trigger with a start deadzone and an early full-press point (both 0–1 of the pull).</summary>
     public static byte Trigger(double value, double deadzone, double maxZone)

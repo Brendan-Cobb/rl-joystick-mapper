@@ -322,6 +322,9 @@ internal sealed class MainForm : Form
         squareStrength = new SettingSlider(this, "Square strength", "How far Square output reaches into the corners. 100% = full square (the original behavior). " +
             "Lower = a square with rounded corners: straight directions stay the same, diagonals reach partway (50% ≈ 84% into the corner). 0% = plain circle.",
             0, 1, 0.01, s => s.SquareStrength, (s, v) => s.SquareStrength = v, v => $"{v * 100:0}%");
+        var sensitivity = new SettingSlider(this, "Sensitivity", "Another way to reach the corners: scales the whole stick up by the same amount in every direction, so nothing gets stretched, then caps it at the square's edges. " +
+            "141% = a full push into a diagonal reaches the corner; straight directions are then full at about 71% of the push. 100% = off. Works with or without Square output.",
+            1, 1.5, 0.01, s => s.Sensitivity, (s, v) => s.Sensitivity = v, v => $"{v * 100:0}%");
 
         // --- Optional rotation correction ---
         rotation = new SettingSlider(this, "Angle", "Only with Perfect circle. Corrects the angle of a turned grip. Push straight up. If the gray dot leans left of the top line, press + (clockwise) until the blue dot points straight up.",
@@ -370,13 +373,13 @@ internal sealed class MainForm : Form
         // The calibration controls only matter while rotation is on.
         calibrationControls = [shapeStatus, calibrateHere];
 
-        sliders.AddRange([deadzone, outer, xSnap, ySnap, snapAngle, diagonalSnap, squareStrength, rotation]);
+        sliders.AddRange([deadzone, outer, xSnap, ySnap, snapAngle, diagonalSnap, squareStrength, sensitivity, rotation]);
         var divider = new Label { AutoSize = false, Height = 1, BackColor = Theme.Line, Margin = new Padding(0, 12, 0, 0) };
         var content = Group(
             SectionTitle("Stick mode", 0),
             modes, modeHelp,
             SectionTitle("Tuning"),
-            deadzone.Panel, outer.Panel, axialSettings, angularSettings, diagonalSnap.Panel, squareToggle, squareStrength.Panel,
+            deadzone.Panel, outer.Panel, axialSettings, angularSettings, diagonalSnap.Panel, squareToggle, squareStrength.Panel, sensitivity.Panel,
             divider,
             SectionTitle("Circularity"),
             rotationHeader, rotationSettings);
