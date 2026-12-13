@@ -1,5 +1,6 @@
-#define AppVersion "0.1.10"
+#define AppVersion "0.2.0"
 [Setup]
+SetupIconFile=..\src\RlRemapper\Assets\RlRemapper.ico
 AppName=RL Remapper
 AppVersion={#AppVersion}
 DefaultDirName={autopf}\RL Remapper
